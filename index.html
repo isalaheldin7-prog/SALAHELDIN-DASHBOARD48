@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Journal PRO</title>
+
+<!-- Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+    --bg:#0f172a;
+    --card:#111827;
+    --sidebar:#020617;
+    --accent:#22c55e;
+    --text:#e5e7eb;
+    --muted:#94a3b8;
+}
+*{box-sizing:border-box}
+body{
+    margin:0;
+    font-family:'Cairo',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    display:flex;
+}
+
+/* Sidebar */
+.sidebar{
+    width:260px;
+    background:var(--sidebar);
+    padding:20px;
+    height:100vh;
+}
+.sidebar h2{
+    margin-top:0;
+    margin-bottom:20px;
+    font-size:18px;
+}
+.sidebar label{
+    font-size:13px;
+    color:var(--muted);
+}
+.sidebar select{
+    width:100%;
+    padding:8px;
+    margin:6px 0 14px;
+    border-radius:6px;
+    border:none;
+}
+
+/* Main */
+.main{
+    flex:1;
+    padding:25px;
+    overflow:auto;
+}
+h1{
+    margin-top:0;
+}
+
+/* Cards */
+.cards{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+    gap:15px;
+    margin-bottom:20px;
+}
+.card{
+    background:var(--card);
+    padding:15px;
+    border-radius:12px;
+}
+.card small{
+    color:var(--muted);
+}
+.card h3{
+    margin:8px 0 0;
+    font-size:22px;
+    color:var(--accent);
+}
+
+/* Table */
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:10px;
+}
+th,td{
+    padding:10px;
+    text-align:center;
+    font-size:14px;
+}
+th{
+    background:#020617;
+}
+tr:nth-child(even){
+    background:#020617;
+}
+
+/* Form */
+.form{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:10px;
+    margin-top:15px;
+}
+.form input{
+    padding:8px;
+    border-radius:6px;
+    border:none;
+}
+button{
+    grid-column:1/-1;
+    padding:10px;
+    border:none;
+    border-radius:8px;
+    background:var(--accent);
+    color:#052e16;
+    font-weight:bold;
+    cursor:pointer;
+}
+button:hover{opacity:.9}
+
+/* Calendar */
+.calendar{
+    display:grid;
+    grid-template-columns:repeat(7,1fr);
+    gap:6px;
+    margin-top:10px;
+}
+.day{
+    background:#020617;
+    padding:10px;
+    border-radius:6px;
+    font-size:12px;
+}
+.win{background:#14532d}
+.loss{background:#7f1d1d}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+    <h2>📊 الفلاتر</h2>
+
+    <label>Market</label>
+    <select id="fMarket">
+        <option>All</option><option>Forex</option><option>Crypto</option>
+    </select>
+
+    <label>Session</label>
+    <select id="fSession">
+        <option>All</option><option>Asia</option><option>London</option><option>New York</option>
+    </select>
+
+    <label>Strategy</label>
+    <select id="fStrategy">
+        <option>All</option><option>Trend Following</option>
+        <option>Swing Trade</option><option>Scalping</option>
+    </select>
+</div>
+
+<!-- Main -->
+<div class="main">
+<h1>📈 Trading Journal Dashboard</h1>
+
+<!-- Metrics -->
+<div class="cards">
+    <div class="card"><small>Net PnL</small><h3 id="net">$0</h3></div>
+    <div class="card"><small>Total Trades</small><h3 id="count">0</h3></div>
+    <div class="card"><small>Winrate</small><h3 id="win">0%</h3></div>
+    <div class="card"><small>Avg R:R</small><h3 id="rr">0</h3></div>
+</div>
+
+<!-- Calendar -->
+<div class="card">
+<h3>📅 Calendar</h3>
+<div class="calendar" id="calendar"></div>
+</div>
+
+<!-- Table -->
+<div class="card">
+<h3>📝 Trades</h3>
+<table>
+<thead>
+<tr>
+<th>Date</th><th>Market</th><th>Session</th><th>Strategy</th>
+<th>Entry</th><th>Stop</th><th>Exit</th><th>PnL</th><th>R:R</th>
+</tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+
+<!-- Form -->
+<div class="form">
+<input type="date" id="date">
+<input placeholder="Market" id="market">
+<input placeholder="Session" id="session">
+<input placeholder="Strategy" id="strategy">
+<input type="number" placeholder="Entry" id="entry">
+<input type="number" placeholder="Stop" id="stop">
+<input type="number" placeholder="Exit" id="exit">
+<input type="number" placeholder="PnL" id="pnl">
+<button onclick="add()">➕ Add Trade</button>
+</div>
+</div>
+</div>
+
+<script>
+let trades=[];
+
+function rr(e,s,x){
+    let r=Math.abs(e-s);
+    return r? (Math.abs(x-e)/r).toFixed(2):0;
+}
+
+function render(){
+    let tb=document.getElementById('tbody');
+    tb.innerHTML='';
+    let net=0,wins=0,sumRR=0;
+
+    trades.forEach(t=>{
+        let R=rr(t.entry,t.stop,t.exit);
+        net+=t.pnl;
+        sumRR+=+R;
+        if(t.pnl>0)wins++;
+        tb.innerHTML+=`<tr>
+        <td>${t.date}</td><td>${t.market}</td><td>${t.session}</td>
+        <td>${t.strategy}</td><td>${t.entry}</td><td>${t.stop}</td>
+        <td>${t.exit}</td><td>${t.pnl}</td><td>${R}</td></tr>`;
+    });
+
+    document.getElementById('net').innerText='$'+net;
+    document.getElementById('count').innerText=trades.length;
+    document.getElementById('win').innerText=trades.length?((wins/trades.length)*100).toFixed(1)+'%':'0%';
+    document.getElementById('rr').innerText=trades.length?(sumRR/trades.length).toFixed(2):0;
+
+    renderCalendar();
+}
+
+function renderCalendar(){
+    let cal=document.getElementById('calendar');
+    cal.innerHTML='';
+    trades.forEach(t=>{
+        cal.innerHTML+=`<div class="day ${t.pnl>=0?'win':'loss'}">${t.date}<br>${t.pnl}</div>`;
+    });
+}
+
+function add(){
+    trades.push({
+        date:date.value,
+        market:market.value,
+        session:session.value,
+        strategy:strategy.value,
+        entry:+entry.value,
+        stop:+stop.value,
+        exit:+exit.value,
+        pnl:+pnl.value
+    });
+    render();
+}
+</script>
+
+</body>
+</html>
